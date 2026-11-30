@@ -1,22 +1,18 @@
 #!/bin/bash
-# Usage: ./deploy.sh [dev|prod]   (default: prod)
-# dev: create the Secret by hand first (kubectl create secret ... --from-file), 01-secret.yaml is skipped.
 set -e
 
 DIR=$(dirname $0)
-ENV=${1:-prod}
 
+# Never run the prod tunnel on a local kind cluster
 CONTEXT=$(kubectl config current-context)
-if [ "$ENV" = prod ] && [[ "$CONTEXT" == kind-* ]]; then
-  echo "Refusing to deploy prod config to kind context '$CONTEXT'. Use: $0 dev" >&2
+if [[ "$CONTEXT" == kind-* ]]; then
+  echo "Refusing to deploy to kind context '$CONTEXT'." >&2
   exit 1
 fi
 
 kubectl apply -f $DIR/00-namespace.yaml
-if [ "$ENV" = prod ]; then
-  kubectl apply -f $DIR/01-secret.yaml
-fi
-kubectl apply -f $DIR/02-config-$ENV.yaml
+kubectl apply -f $DIR/01-secret.yaml
+kubectl apply -f $DIR/02-config.yaml
 kubectl apply -f $DIR/03-deployment.yaml
 
 # ConfigMap changes do not restart pods by themselves
