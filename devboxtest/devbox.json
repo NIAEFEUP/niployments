@@ -1,0 +1,48 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/main/.schema/devbox.schema.json",
+  "name": "niployments-devbox-example",
+  "description": "Example Devbox environment for working on niployments (kind + Cilium + Traefik dev cluster)",
+  "packages": [
+    "docker@latest",
+    "kind@latest",
+    "kubectl@latest",
+    "kubernetes-helm@latest",
+    "cilium-cli@latest",
+    "k9s@latest",
+    "ansible@latest",
+    "git@latest",
+    "curl@latest",
+    "jq@latest",
+    "yq-go@latest"
+  ],
+  "env": {
+    "KIND_CLUSTER_NAME": "niployments-test-cluster"
+  },
+  "shell": {
+    "init_hook": [
+      "echo 'niployments devbox environment'",
+      "echo \"  cluster: $KIND_CLUSTER_NAME\"",
+      "docker info >/dev/null 2>&1 && echo '  docker: reachable' || echo '  docker: NOT reachable (start Docker before creating the cluster)'"
+    ],
+    "scripts": {
+      "cluster:create": [
+        "cd \"$DEVBOX_PROJECT_ROOT/..\" && ./dev/setup-kind-cluster.sh"
+      ],
+      "cluster:delete": [
+        "kind delete cluster --name \"$KIND_CLUSTER_NAME\""
+      ],
+      "cluster:status": [
+        "kubectl cluster-info && kubectl get nodes -o wide"
+      ],
+      "hosts:update": [
+        "cd \"$DEVBOX_PROJECT_ROOT/..\" && sudo ./dev/update-dev-hosts.sh"
+      ],
+      "inventory:generate": [
+        "cd \"$DEVBOX_PROJECT_ROOT/..\" && ./dev/generate-ansible-inventory.sh"
+      ],
+      "secrets:check": [
+        "cd \"$DEVBOX_PROJECT_ROOT/..\" && ./check_secrets.sh"
+      ]
+    }
+  }
+}
