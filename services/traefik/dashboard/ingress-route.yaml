@@ -1,0 +1,17 @@
+# Traefik dashboard, reached only through services/cloudflared (Cloudflare Access).
+# Stays on the private `traefik` entrypoint: never add web/websecure, they are internet-facing.
+# Named apart from the chart's `traefik-dashboard` so a Helm upgrade never deletes it.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: traefik-dashboard-tunnel
+  namespace: kube-system
+spec:
+  entryPoints:
+    - traefik
+  routes:
+    - match: Host(`traefik.nifeup.com`)
+      kind: Rule
+      services:
+        - name: api@internal
+          kind: TraefikService
