@@ -1,0 +1,16 @@
+# Served on Traefik's private `traefik` entrypoint (not exposed by the LoadBalancer Service),
+# reached only through services/cloudflared. Never move this to web/websecure: the Longhorn UI has no auth.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: longhorn-frontend
+  namespace: longhorn-system
+spec:
+  entryPoints:
+    - traefik
+  routes:
+    - match: Host(`longhorn.nifeup.com`)
+      kind: Rule
+      services:
+        - name: longhorn-frontend
+          port: 80

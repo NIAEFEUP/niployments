@@ -14,6 +14,7 @@ kubectl apply -f $DIR/00-namespace.yaml
 kubectl apply -f $DIR/01-secret.yaml
 kubectl apply -f $DIR/02-config.yaml
 kubectl apply -f $DIR/03-deployment.yaml
+kubectl apply -f $DIR/04-traefik-service.yaml
 
 # ConfigMap changes do not restart pods by themselves
 kubectl -n cloudflared rollout restart deployment/cloudflared

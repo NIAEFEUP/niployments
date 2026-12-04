@@ -19,3 +19,4 @@ helm upgrade longhorn longhorn/longhorn \
   --version 1.6.1
 
 kubectl apply -f "$(dirname $0)/storageClasses"
+kubectl apply -f "$(dirname $0)/ingress-route.yaml"
