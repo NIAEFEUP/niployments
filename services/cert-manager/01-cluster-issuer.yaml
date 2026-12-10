@@ -66,6 +66,15 @@ spec:
       name: letsencrypt-production
     server: https://acme-v02.api.letsencrypt.org/directory
     solvers:
+    - selector:
+        dnsZones:
+          - nifeup.com
+      dns01:
+        cloudflare:
+          email: ni@aefeup.pt
+          apiTokenSecretRef:
+            name: cloudflare-api-token-secret
+            key: api-token
     - dns01:
         cloudflare:
           email: ni@aefeup.pt
