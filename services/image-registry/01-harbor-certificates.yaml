@@ -9,8 +9,11 @@ spec:
   issuerRef:
     name: letsencrypt-production
     kind: ClusterIssuer
-  commonName: registry.niaefeup.pt
+  commonName: registry.nifeup.com
   dnsNames:
+    - harbor.nifeup.com
+    - registry.nifeup.com
+    # Legacy domain, remove once nothing pulls from it
     - harbor.niaefeup.pt
     - registry.niaefeup.pt
     - notary.niaefeup.pt
