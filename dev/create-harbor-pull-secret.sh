@@ -18,6 +18,9 @@ encoded_credentials="$(echo -n "$credentials" | base64)"
 auth_settings=$(cat <<EOF
 {
     "auths": {
+        "registry.nifeup.com": {
+            "auth": "$encoded_credentials"
+        },
         "registry.niaefeup.pt": {
             "auth": "$encoded_credentials"
         }

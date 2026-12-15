@@ -4,13 +4,14 @@
   hosts: all
   become: true
   tasks:
-    - name: Add registry to /etc/hosts
+    - name: Add registry and harbor to /etc/hosts
       ansible.builtin.lineinfile:
         dest: /etc/hosts
-        line: "10.11.11.2 registry.niaefeup.pt"
+        line: "10.11.11.2 {{ item }}"
         state: present
-    - name: Add harbor to /etc/hosts
-      ansible.builtin.lineinfile:
-        dest: /etc/hosts
-        line: "10.11.11.2 harbor.niaefeup.pt"
-        state: present
+      loop:
+        - registry.nifeup.com
+        - harbor.nifeup.com
+        # Legacy domain, remove once nothing pulls from it
+        - registry.niaefeup.pt
+        - harbor.niaefeup.pt
