@@ -42,6 +42,34 @@ export class TTSBackend extends pulumi.ComponentResource {
               labels: backendLabels,
             },
             spec: {
+              // Applies pending DB migrations before the app starts; a failure keeps the old pod serving.
+              initContainers: [
+                {
+                  name: "migrate",
+                  image: pulumi.interpolate`registry.niaefeup.pt/niaefeup/tts-be:${args.branch}`,
+                  imagePullPolicy: "Always",
+                  command: ["bun", "run", "db:deploy"],
+                  resources: {
+                    limits: {
+                      memory: "256Mi",
+                      cpu: "500m",
+                    },
+                  },
+                  env: [
+                    {
+                      name: "PRISMA_DISABLE_TELEMETRY",
+                      value: "1",
+                    },
+                  ],
+                  envFrom: [
+                    {
+                      secretRef: {
+                        name: args.envSecretRef,
+                      },
+                    },
+                  ],
+                },
+              ],
               containers: [
                 {
                   name: "tts-be",

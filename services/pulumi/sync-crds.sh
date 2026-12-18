@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 
-set -e
+set -eo pipefail
+# Preserve errexit when collecting command output.
+shopt -s inherit_errexit
 
 cd "$(dirname "$0")"
 
@@ -27,21 +29,30 @@ ensure_installed crd2pulumi
 ensure_installed pnpm
 ensure_yq
 
+function save_crds {
+    local crds_file=$1
+    local source=$2
+    local crds
+    crds="$(yq '. | select(.kind == "CustomResourceDefinition")')"
+
+    if [ -z "$crds" ]; then
+        echo "No CRDs found in $source" >&2
+        return 1
+    fi
+
+    mkdir -p "$(dirname "$crds_file")"
+    printf '%s\n' "$crds" > "$crds_file"
+    printf '%s\n' "$crds_file"
+}
+
 function download_crds_from_helm {
     local chart_id=$1
     local chart_version=$2
     local dir=$3
 
-    local crds="$(helm show crds "$chart_id" --version "$chart_version")"
-
-    if [ -z "$crds" ]; then
-        return
-    fi 
-    
-    local crds_file="$dir/$chart_id.yaml"
-    mkdir -p "$(dirname "$crds_file")"
-    echo "$crds" > "$crds_file"
-    echo "$crds_file"
+    local rendered
+    rendered="$(helm show crds "$chart_id" --version "$chart_version")"
+    save_crds "$dir/$chart_id.yaml" "$chart_id:$chart_version" <<< "$rendered"
 }
 
 function download_crds_from_helm_template {
@@ -50,17 +61,12 @@ function download_crds_from_helm_template {
     local name=$3
     local options=$4
     local dir=$5
+    local -a template_args
+    read -r -a template_args <<< "${options//$'\n'/ }"
 
-    local crds="$(helm template "$name" "$chart_id" --version "$chart_version" --dry-run=server $options | yq '. | select(.kind == "CustomResourceDefinition")')"
-
-    if [ -z "$crds" ]; then
-        return
-    fi 
-    
-    local crds_file="$dir/$chart_id.yaml"
-    mkdir -p "$(dirname "$crds_file")"
-    echo "$crds" > "$crds_file"
-    echo "$crds_file"
+    local rendered
+    rendered="$(helm template "$name" "$chart_id" --version "$chart_version" --dry-run=client --include-crds "${template_args[@]}")"
+    save_crds "$dir/$chart_id.yaml" "$chart_id:$chart_version" <<< "$rendered"
 }
 
 function download_crds_with_curl {
@@ -68,16 +74,9 @@ function download_crds_with_curl {
     local url=$2
     local dir=$3
 
-    local crds="$(curl -s "$url" | yq '. | select(.kind == "CustomResourceDefinition")')"
-
-    if [ -z "$crds" ]; then
-        return
-    fi
-
-    local crds_file="$dir/$name.yaml"
-    mkdir -p "$(dirname "$crds_file")"
-    echo "$crds" > "$crds_file"
-    echo "$crds_file"
+    local rendered
+    rendered="$(curl --fail --silent --show-error --location "$url")"
+    save_crds "$dir/$name.yaml" "$url" <<< "$rendered"
 }
 
 function add_repositories {
@@ -85,13 +84,15 @@ function add_repositories {
 
     echo "[Helm] Adding repositories" 1>&2
 
-    readarray repositories < <(yq -o=j -I=0 '.repositories[]' "$charts_file")
-    for repository in "${repositories[@]}"; do
+    local repository_list
+    repository_list="$(yq -o=j -I=0 '.repositories[]' "$charts_file")"
+    while IFS= read -r repository; do
+        [ -n "$repository" ] || continue
         local name="$(echo "$repository" | yq '.name')"
         local url="$(echo "$repository" | yq '.url')"
 
         helm repo add "$name" "$url" --force-update
-    done
+    done <<< "$repository_list"
 
     helm repo update
 }
@@ -100,38 +101,41 @@ function download_crds {
     local charts_file=$1
     local dir=$2
 
-    local crds=()
+    local manifests
+    manifests="$(yq -o=j -I=0 '.manifests[]' "$charts_file")"
+    while IFS= read -r manifest; do
+        [ -n "$manifest" ] || continue
 
-    readarray helm_crds < <(yq -o=j -I=0 '.manifests[] | select(.type == "helm")' "$charts_file")
-    for helm_crd in "${helm_crds[@]}"; do
-        local chart_id="$(echo "$helm_crd" | yq '.chart')"
-        local chart_version="$(echo "$helm_crd" | yq '.version // "*"')"
+        local type
+        type="$(echo "$manifest" | yq '.type')"
+        case "$type" in
+            helm|template)
+                local chart_id chart_version
+                chart_id="$(echo "$manifest" | yq '.chart')"
+                chart_version="$(echo "$manifest" | yq '.version // "*"')"
+                echo "[Helm] Downloading CRDs for $chart_id:$chart_version ($type)" >&2
 
-        echo "[Helm CRDs] Downloading CRDs for $chart_id:$chart_version" 1>&2
-        crds+=("$(download_crds_from_helm "$chart_id" "$chart_version" "$dir")")
-    done
-
-    readarray helm_templates < <(yq -o=j -I=0 '.manifests[] | select(.type == "template")' "$charts_file")
-    for helm_template in "${helm_templates[@]}"; do
-        local chart_id="$(echo "$helm_template" | yq '.chart')"
-        local chart_version="$(echo "$helm_template" | yq '.version // "*"')"
-        local options="$(echo "$helm_template" | yq '.options // ""')"
-        local name="$(echo "$chart_id" | grep -oe '[^/]*$')"
-
-        echo "[Helm Templates] Downloading CRDs for $chart_id:$chart_version" 1>&2
-        crds+=("$(download_crds_from_helm_template "$chart_id" "$chart_version" "$name" "$options" "$dir")")
-    done
-
-    readarray curl_crds < <(yq -o=j -I=0 '.manifests[] | select(.type == "curl")' "$charts_file")
-    for curl_crd in "${curl_crds[@]}"; do
-        local name="$(echo "$curl_crd" | yq '.name')"
-        local url="$(echo "$curl_crd" | yq '.url')"
-
-        echo "[Curl CRDs] Downloading CRDs for $name" 1>&2
-        crds+=("$(download_crds_with_curl "$name" "$url" "$dir")")
-    done
-
-    echo "${crds[@]}"
+                if [ "$type" = helm ]; then
+                    download_crds_from_helm "$chart_id" "$chart_version" "$dir"
+                else
+                    local options
+                    options="$(echo "$manifest" | yq '.options // ""')"
+                    download_crds_from_helm_template "$chart_id" "$chart_version" "${chart_id##*/}" "$options" "$dir"
+                fi
+                ;;
+            curl)
+                local name url
+                name="$(echo "$manifest" | yq '.name')"
+                url="$(echo "$manifest" | yq '.url')"
+                echo "[Curl] Downloading CRDs for $name" >&2
+                download_crds_with_curl "$name" "$url" "$dir"
+                ;;
+            *)
+                echo "Unsupported CRD source type: $type" >&2
+                return 1
+                ;;
+        esac
+    done <<< "$manifests"
 }
 
 function patch_crds_package() {
@@ -157,16 +161,26 @@ add_repositories "$SPEC_FILE"
 
 # 2. Download CRDs from sources
 echo
-crd_paths="$(download_crds "$SPEC_FILE" "$(dirname "$CRDS_PROJECT_DIR")/.tmp/")"
+downloaded_crds="$(download_crds "$SPEC_FILE" "$(dirname "$CRDS_PROJECT_DIR")/.tmp")"
+if [ -z "$downloaded_crds" ]; then
+    echo "No CRDs downloaded from $SPEC_FILE" >&2
+    exit 1
+fi
+mapfile -t crd_paths <<< "$downloaded_crds"
 
 # 3. Generate Pulumi CRDs package
 echo
-crd2pulumi -n ${crd_paths[@]}
+crd2pulumi -n "${crd_paths[@]}"
 
 # 4. Patch and build Pulumi CRDs package
 echo
 patch_crds_package "$CRDS_PROJECT_DIR"
 build_crds_package "$CRDS_PROJECT_DIR"
+
+if [ ! -s "${CRDS_PROJECT_DIR}bin/index.d.ts" ]; then
+    echo "Pulumi CRD type declarations were not generated" >&2
+    exit 1
+fi
 
 echo
 echo "CRDs synced successfully."
