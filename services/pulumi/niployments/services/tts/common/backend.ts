@@ -74,7 +74,8 @@ export class TTSBackend extends pulumi.ComponentResource {
                 {
                   name: "tts-be",
                   image: pulumi.interpolate`registry.niaefeup.pt/niaefeup/tts-be:${args.branch}`,
-                  imagePullPolicy: "Always",
+                  // Reuses the image the migrate init container just pulled, so a tag republished in between cannot start unmigrated code.
+                  imagePullPolicy: "IfNotPresent",
                   resources: {
                     limits: {
                       memory: "128Mi",
