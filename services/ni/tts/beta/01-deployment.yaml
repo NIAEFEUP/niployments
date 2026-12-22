@@ -64,10 +64,24 @@ spec:
       labels:
         app: tts-backend
     spec:
+      # Applies pending DB migrations before the app starts; a failure keeps the old pod serving.
+      initContainers:
+        - name: migrate
+          image: registry.niaefeup.pt/niaefeup/tts-be:beta
+          imagePullPolicy: Always
+          command: ["bun", "run", "db:deploy"]
+          resources:
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+          envFrom:
+            - secretRef:
+                name: tts-be-secret
       containers:
         - name: tts-be
           image: registry.niaefeup.pt/niaefeup/tts-be:beta
-          imagePullPolicy: Always
+          # Reuses the image the migrate init container just pulled, so a tag republished in between cannot start unmigrated code.
+          imagePullPolicy: IfNotPresent
           resources:
             limits:
               memory: "512Mi"
