@@ -1,0 +1,19 @@
+# In-cluster door to Traefik's private `traefik` entrypoint (port 9000). The chart leaves it out of
+# its Service (ports.traefik.expose: false), which is what keeps routes on that entrypoint off the
+# internet. Lives here, not in services/traefik, so Traefik deploys don't touch the tunnel path.
+# Dashboards are IngressRoutes with entryPoints: [traefik].
+# The selector depends on the Helm release name and namespace (traefik / kube-system).
+apiVersion: v1
+kind: Service
+metadata:
+  name: traefik-internal
+  namespace: kube-system
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: traefik
+    app.kubernetes.io/instance: traefik-kube-system
+  ports:
+    - name: traefik
+      port: 9000
+      targetPort: traefik
