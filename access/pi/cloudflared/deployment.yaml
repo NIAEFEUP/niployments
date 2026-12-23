@@ -1,0 +1,20 @@
+# Docker Compose file for the cloudflared stack (Cloudflare Tunnel connector only).
+#
+# Run from /opt/niploy-access with scripts/stack.sh:
+#   sudo ./scripts/stack.sh cloudflared up -d
+# Or explicitly:
+#   sudo docker compose --env-file /opt/niploy-access/.env \
+#     -f /opt/niploy-access/cloudflared/deployment.yaml up -d
+#
+# CLOUDFLARE_TUNNEL_TOKEN is read from /opt/niploy-access/.env via stack.sh's
+# --env-file flag. No inbound ports are opened on the Pi; cloudflared dials out
+# to Cloudflare edge. The tunnel routes (public hostnames -> localhost services)
+# and Access applications are configured in the Cloudflare Zero Trust dashboard.
+services:
+  cloudflared:
+    # Pin a specific release tag before production if desired.
+    image: cloudflare/cloudflared:latest
+    container_name: niploy-cloudflared
+    network_mode: host
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_TUNNEL_TOKEN}"]

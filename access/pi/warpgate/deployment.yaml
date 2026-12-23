@@ -1,0 +1,22 @@
+# Docker Compose file for the Warpgate stack (Warpgate only).
+#
+# Run from /opt/niploy-access with scripts/stack.sh:
+#   sudo ./scripts/stack.sh warpgate up -d
+# Or explicitly:
+#   sudo docker compose --env-file /opt/niploy-access/.env \
+#     -f /opt/niploy-access/warpgate/deployment.yaml up -d
+#
+# The file is named deployment.yaml (not compose.yaml) to match the per-feature
+# layout used in niployments; the syntax is standard Docker Compose.
+services:
+  warpgate:
+    image: ghcr.io/warp-tech/warpgate:v0.32.0
+    container_name: niploy-warpgate
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
+      - ./warpgate.yaml:/data/warpgate.yaml
+    # For one-time interactive setup, run the standalone container instead
+    # (see access/pi/DEPLOYMENT.md) so setup can generate TLS certs/keys in
+    # ./data without replacing the tracked ./warpgate.yaml placeholder file.

@@ -1,0 +1,24 @@
+# Docker Compose file for the Headlamp stack (Headlamp only).
+#
+# Run from /opt/niploy-access with scripts/stack.sh:
+#   sudo ./scripts/stack.sh headlamp up -d
+# Or explicitly:
+#   sudo docker compose --env-file /opt/niploy-access/.env \
+#     -f /opt/niploy-access/headlamp/deployment.yaml up -d
+#
+# Headlamp runs standalone on the Pi (outside the cluster) using the shared
+# write-capable `headlamp-writer` kubeconfig mounted read-only at /kc/config.
+# Port 4466 is bound to loopback only; access is through the Cloudflare Tunnel
+# route headlamp.nifeup.com -> http://localhost:4466 protected by Cloudflare
+# Access (policy niploy-headlamp-users). Never expose 4466 directly.
+services:
+  headlamp:
+    image: ghcr.io/headlamp-k8s/headlamp:v0.46.0
+    container_name: niploy-headlamp
+    restart: unless-stopped
+    user: "0:0"   # allows reading the root-owned 0600 kubeconfig; see DEPLOYMENT.md if you prefer the image's non-root user
+    command: ["-kubeconfig", "/kc/config", "-port", "4466"]
+    volumes:
+      - ./kubeconfig:/kc/config:ro
+    ports:
+      - "127.0.0.1:4466:4466"

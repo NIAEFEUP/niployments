@@ -1,0 +1,78 @@
+---
+# Kubernetes access resources for the Pi management plane.
+# Apply on the admin workstation with cluster-admin kubeconfig:
+#   kubectl apply -f access/pi/k8s/access-system.yaml
+#
+# No secret values are stored in this manifest; the ServiceAccount token Secrets
+# below are populated by Kubernetes. Create the kubeconfig/Warpgate targets from
+# the resulting tokens (see access/pi/DEPLOYMENT.md).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: access-system
+---
+# Shared write-capable credentials for the single Headlamp instance on the Pi.
+# Everyone allowed to open Headlamp (niployments-acesso + niployments-admins
+# via Warpgate ops/admins) shares these permissions.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: headlamp-writer
+  namespace: access-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: headlamp-writer
+subjects:
+  - kind: ServiceAccount
+    name: headlamp-writer
+    namespace: access-system
+roleRef:
+  kind: ClusterRole
+  # Built-in edit: write on namespaced workloads cluster-wide (scale Deployments,
+  # delete pods, edit workloads). Switch to cluster-admin only if browser
+  # cluster-level actions (namespaces/RBAC/nodes/CRDs) are explicitly approved.
+  name: edit
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: headlamp-writer-token
+  namespace: access-system
+  annotations:
+    kubernetes.io/service-account.name: headlamp-writer
+type: kubernetes.io/service-account-token
+---
+# Credentials for the Warpgate Kubernetes target `niploy-admin`.
+# All server-access users (Google group niployments-acesso@nifeup.com -> role
+# ops) and coordinators (niployments-admins@nifeup.com -> ops+admins) use
+# this target; there is no viewer/read-only role or target.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: warpgate-admin
+  namespace: access-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: warpgate-admin
+subjects:
+  - kind: ServiceAccount
+    name: warpgate-admin
+    namespace: access-system
+roleRef:
+  kind: ClusterRole
+  name: cluster-admin
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: warpgate-admin-token
+  namespace: access-system
+  annotations:
+    kubernetes.io/service-account.name: warpgate-admin
+type: kubernetes.io/service-account-token

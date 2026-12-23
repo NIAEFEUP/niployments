@@ -1,0 +1,7 @@
+# Runtime state created on the Pi only (never commit)
+warpgate/data/
+*.log
+
+# NOTE: .env, warpgate/warpgate.yaml, and headlamp/kubeconfig are shipped with
+# <<FILL-IN:...>> placeholders and are intentionally not ignored. Never put real
+# credentials in the repository copy; edit only the deployed copy in production.
