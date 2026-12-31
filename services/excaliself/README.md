@@ -10,19 +10,19 @@ the Secret is the CNPG hostname; the Deployment combines it with the other
 example, `openssl rand -hex 24`) for the database role and
 `DATABASE_PASSWORD`.
 
-Create a Google OAuth client of type **Web application** and register this
+The Google Cloud project `nifeup-excaliself` has been created under the
+NIFEUP Workspace organization. In Google Auth Platform, set its audience to
+**Internal**, then create an OAuth client of type **Web application** with this
 authorized redirect URI:
 
 ```text
 https://draw.nifeup.com/api/auth/callback/google
 ```
 
-Set its client ID and secret in `01-secrets.yaml`. Configure the Google OAuth
-audience as **Internal** so only members of the Google Workspace organization
-can authorize the app. Google does not enforce the test-user list for apps that
-request only the basic `openid`, `email`, and `profile` scopes. The Google
-Cloud project must belong to the Workspace organization for the Internal
-audience option to be available.
+Put the client's ID and secret in `01-secrets.yaml`. If Google Auth Platform
+asks for a website link, use `https://nifeup.com`. Google does not enforce the
+test-user list for apps that request only the basic `openid`, `email`, and
+`profile` scopes.
 
 With `SSO_ONLY=true`, the first person to sign in becomes the admin even if
 their email domain is not in `SSO_ALLOWED_DOMAINS`. Sign in first with the
