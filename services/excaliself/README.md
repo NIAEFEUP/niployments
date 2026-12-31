@@ -25,12 +25,8 @@ Cloud project must belong to the Workspace organization for the Internal
 audience option to be available.
 
 With `SSO_ONLY=true`, the first person to sign in becomes the admin even if
-their email domain is not in `SSO_ALLOWED_DOMAINS`. Before applying these
-manifests, replace the `127.0.0.1/32` placeholder in
-`04-bootstrap-access.yaml` with the intended admin's public egress IP or CIDR.
-The IngressRoute uses that middleware during bootstrap. Have the intended
-admin complete the first sign-in, then remove the middleware reference from
-`05-ingress-route.yaml` and re-apply it to allow public access.
+their email domain is not in `SSO_ALLOWED_DOMAINS`. Sign in first with the
+intended `nifeup.com` admin account after deployment.
 
 The current ExternalDNS configuration only manages `niaefeup.pt`, so it will
 not create `draw.nifeup.com`. Create or arrange the DNS record in the `nifeup.com`
