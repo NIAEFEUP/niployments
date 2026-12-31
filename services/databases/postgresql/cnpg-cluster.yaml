@@ -63,6 +63,7 @@ spec:
         login: true
         passwordSecret:
           name: inicio-staging-secret
+
   storage:
     size: 40Gi
     #backups are handled by cloudnative postgres
