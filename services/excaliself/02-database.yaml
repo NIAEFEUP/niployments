@@ -1,0 +1,156 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: excaliself-database
+  namespace: pg
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: create-database
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PGHOST
+              value: cnpg-cluster-rw.pg.svc.cluster.local
+            - name: PGDATABASE
+              value: postgres
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secret
+                  key: username
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secret
+                  key: password
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              until pg_isready; do sleep 2; done
+              if ! psql -Atqc "SELECT 1 FROM pg_database WHERE datname = 'excaliself'" | grep -q 1; then
+                createdb --owner="$PGUSER" excaliself
+              fi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: excaliself
+  namespace: excaliself
+  labels:
+    app: excaliself
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: excaliself
+  template:
+    metadata:
+      labels:
+        app: excaliself
+    spec:
+      initContainers:
+        - name: wait-for-database
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PGHOST
+              value: cnpg-cluster-rw.pg.svc.cluster.local
+            - name: PGDATABASE
+              value: excaliself
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: POSTGRES_USER
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: POSTGRES_PASSWORD
+          command:
+            - /bin/sh
+            - -ec
+            - until pg_isready; do sleep 2; done
+      containers:
+        - name: excaliself
+          image: ghcr.io/maciekzygmunt/excaliself:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@cnpg-cluster-rw.pg.svc.cluster.local:5432/excaliself
+            - name: BASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: BASE_URL
+            - name: BETTER_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: BETTER_AUTH_SECRET
+            - name: SSO_ALLOWED_DOMAINS
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: SSO_ALLOWED_DOMAINS
+            - name: SSO_ONLY
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: SSO_ONLY
+            - name: GOOGLE_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: GOOGLE_CLIENT_ID
+            - name: GOOGLE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: GOOGLE_CLIENT_SECRET
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: excaliself
+  namespace: excaliself
+spec:
+  selector:
+    app: excaliself
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+      protocol: TCP
+  type: ClusterIP

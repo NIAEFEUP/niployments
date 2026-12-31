@@ -1,0 +1,16 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: excaliself-https
+  namespace: excaliself
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`draw.nifeup.com`)
+      kind: Rule
+      services:
+        - name: excaliself
+          port: 3000
+  tls:
+    secretName: excaliself-cert
