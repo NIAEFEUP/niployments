@@ -1,0 +1,110 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: excaliself
+  namespace: excaliself
+  labels:
+    app: excaliself
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: excaliself
+  template:
+    metadata:
+      labels:
+        app: excaliself
+    spec:
+      containers:
+        - name: excaliself
+          image: ghcr.io/maciekzygmunt/excaliself:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          env:
+            - name: DATABASE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: DATABASE_USER
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: DATABASE_PASSWORD
+            - name: DATABASE_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: DATABASE_URL
+            - name: DATABASE_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: DATABASE_PORT
+            - name: DATABASE_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: DATABASE_NAME
+            - name: DATABASE_URL
+              value: postgresql://$(DATABASE_USER):$(DATABASE_PASSWORD)@$(DATABASE_HOST):$(DATABASE_PORT)/$(DATABASE_NAME)
+            - name: BASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: BASE_URL
+            - name: BETTER_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: BETTER_AUTH_SECRET
+            - name: SSO_ALLOWED_DOMAINS
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: SSO_ALLOWED_DOMAINS
+            - name: SSO_ONLY
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: SSO_ONLY
+            - name: GOOGLE_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: GOOGLE_CLIENT_ID
+            - name: GOOGLE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: GOOGLE_CLIENT_SECRET
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: excaliself
+  namespace: excaliself
+spec:
+  selector:
+    app: excaliself
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+      protocol: TCP
+  type: ClusterIP
