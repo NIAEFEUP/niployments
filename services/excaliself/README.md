@@ -20,7 +20,9 @@ https://draw.nifeup.com/api/auth/callback/google
 Set its client ID and secret in `01-secrets.yaml`. Configure the Google OAuth
 audience as **Internal** so only members of the Google Workspace organization
 can authorize the app. Google does not enforce the test-user list for apps that
-request only the basic `openid`, `email`, and `profile` scopes.
+request only the basic `openid`, `email`, and `profile` scopes. The Google
+Cloud project must belong to the Workspace organization for the Internal
+audience option to be available.
 
 With `SSO_ONLY=true`, the first person to sign in becomes the admin even if
 their email domain is not in `SSO_ALLOWED_DOMAINS`. Before applying these
