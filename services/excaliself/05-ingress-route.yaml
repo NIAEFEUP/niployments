@@ -12,5 +12,7 @@ spec:
       services:
         - name: excaliself
           port: 3000
+      middlewares:
+        - name: bootstrap-admin-only
   tls:
     secretName: excaliself-cert

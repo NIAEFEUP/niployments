@@ -1,0 +1,10 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: bootstrap-admin-only
+  namespace: excaliself
+spec:
+  ipAllowList:
+    # Replace with the intended admin's public egress IP or CIDR before applying.
+    sourceRange:
+      - 127.0.0.1/32

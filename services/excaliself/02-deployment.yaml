@@ -24,11 +24,33 @@ spec:
               containerPort: 3000
               protocol: TCP
           env:
-            - name: DATABASE_URL
+            - name: DATABASE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: DATABASE_USER
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: DATABASE_PASSWORD
+            - name: DATABASE_HOST
               valueFrom:
                 secretKeyRef:
                   name: excaliself-secrets
                   key: DATABASE_URL
+            - name: DATABASE_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: DATABASE_PORT
+            - name: DATABASE_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: excaliself-secrets
+                  key: DATABASE_NAME
+            - name: DATABASE_URL
+              value: postgresql://$(DATABASE_USER):$(DATABASE_PASSWORD)@$(DATABASE_HOST):$(DATABASE_PORT)/$(DATABASE_NAME)
             - name: BASE_URL
               valueFrom:
                 secretKeyRef:
