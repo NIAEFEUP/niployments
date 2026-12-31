@@ -63,13 +63,6 @@ spec:
         login: true
         passwordSecret:
           name: inicio-staging-secret
-      - name: excaliself
-        ensure: present
-        createdb: true
-        login: true
-        passwordSecret:
-          name: excaliself-secret
-
   storage:
     size: 40Gi
     #backups are handled by cloudnative postgres
